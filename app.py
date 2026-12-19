@@ -35,14 +35,8 @@ st.markdown(
         color: #F8FAFC;
     }
 
-    header {
-        background: transparent !important;
-        height: 2.75rem;
-    }
-
-    #MainMenu, footer {
-        visibility: hidden;
-    }
+    header { background: transparent !important; height: 2.75rem; }
+    #MainMenu, footer { visibility: hidden; }
 
     .block-container {
         max-width: 980px;
@@ -50,7 +44,6 @@ st.markdown(
         padding-bottom: 5rem;
     }
 
-    /* Top Studio Bar */
     .studio-nav {
         display: flex;
         align-items: center;
@@ -64,60 +57,39 @@ st.markdown(
         box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
     }
 
-    .brand-wrap {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-    }
+    .brand-wrap { display: flex; align-items: center; gap: 12px; }
 
     .brand-mark {
-        width: 36px;
-        height: 36px;
-        border-radius: 10px;
+        width: 36px; height: 36px; border-radius: 10px;
         background: linear-gradient(135deg, #6366F1 0%, #8B5CF6 55%, #EC4899 100%);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-weight: 800;
-        font-size: 1rem;
-        color: #fff;
+        display: flex; align-items: center; justify-content: center;
+        font-weight: 800; font-size: 1rem; color: #fff;
         box-shadow: 0 8px 22px rgba(99, 102, 241, 0.45);
     }
 
     .brand-name {
-        font-size: 1.05rem;
-        font-weight: 800;
-        letter-spacing: -0.02em;
-        color: #FFFFFF;
-        line-height: 1.1;
+        font-size: 1.05rem; font-weight: 800;
+        letter-spacing: -0.02em; color: #FFFFFF; line-height: 1.1;
     }
 
     .brand-sub {
-        font-size: 0.72rem;
-        color: #8B93A7;
+        font-size: 0.72rem; color: #8B93A7;
         font-family: 'JetBrains Mono', monospace;
     }
 
     .engine-pill {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        font-size: 0.72rem;
-        font-weight: 600;
+        display: inline-flex; align-items: center; gap: 8px;
+        font-size: 0.72rem; font-weight: 600;
         font-family: 'JetBrains Mono', monospace;
         color: #A5B4FC;
         background: rgba(99, 102, 241, 0.12);
         border: 1px solid rgba(99, 102, 241, 0.28);
-        padding: 6px 11px;
-        border-radius: 999px;
+        padding: 6px 11px; border-radius: 999px;
     }
 
     .live-dot {
-        width: 7px;
-        height: 7px;
-        border-radius: 50%;
-        background: #34D399;
-        box-shadow: 0 0 8px #34D399;
+        width: 7px; height: 7px; border-radius: 50%;
+        background: #34D399; box-shadow: 0 0 8px #34D399;
         animation: pulseDot 1.8s infinite;
     }
 
@@ -126,48 +98,36 @@ st.markdown(
         50% { opacity: 0.4; transform: scale(0.8); }
     }
 
-    /* Clean Micro Headers */
     .field-head {
-        display: flex;
-        align-items: center;
+        display: flex; align-items: center;
         justify-content: space-between;
-        margin-bottom: 6px;
-        margin-top: 4px;
+        margin-bottom: 6px; margin-top: 4px;
     }
 
     .field-label {
-        font-size: 0.76rem;
-        font-weight: 700;
-        letter-spacing: 0.07em;
-        text-transform: uppercase;
+        font-size: 0.76rem; font-weight: 700;
+        letter-spacing: 0.07em; text-transform: uppercase;
         color: #94A3B8;
     }
 
     .badge-en {
-        display: inline-block;
-        font-size: 0.68rem;
-        font-weight: 700;
+        display: inline-block; font-size: 0.68rem; font-weight: 700;
         font-family: 'JetBrains Mono', monospace;
-        padding: 2px 7px;
-        border-radius: 6px;
+        padding: 2px 7px; border-radius: 6px;
         background: rgba(56, 189, 248, 0.14);
         color: #7DD3FC;
         border: 1px solid rgba(56, 189, 248, 0.32);
     }
 
     .badge-manual {
-        display: inline-block;
-        font-size: 0.68rem;
-        font-weight: 700;
+        display: inline-block; font-size: 0.68rem; font-weight: 700;
         font-family: 'JetBrains Mono', monospace;
-        padding: 2px 7px;
-        border-radius: 6px;
+        padding: 2px 7px; border-radius: 6px;
         background: rgba(250, 204, 21, 0.14);
         color: #FDE047;
         border: 1px solid rgba(250, 204, 21, 0.32);
     }
 
-    /* Selectbox & Inputs */
     div[data-baseweb="select"] > div {
         background-color: #0D1018 !important;
         border: 1px solid rgba(255, 255, 255, 0.1) !important;
@@ -222,7 +182,6 @@ st.markdown(
         box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.16) !important;
     }
 
-    /* Emotion Chips */
     button[kind="secondary"] {
         background: rgba(22, 26, 38, 0.85) !important;
         color: #CBD5E1 !important;
@@ -242,7 +201,6 @@ st.markdown(
         transform: translateY(-1px);
     }
 
-    /* Primary Render Button */
     button[kind="primary"] {
         background: linear-gradient(135deg, #6366F1 0%, #8B5CF6 52%, #EC4899 100%) !important;
         color: #FFFFFF !important;
@@ -263,28 +221,18 @@ st.markdown(
         filter: brightness(1.06);
     }
 
-    /* Minimal Telemetry Line */
     .telemetry {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        flex-wrap: wrap;
-        gap: 12px;
-        padding: 10px 2px;
+        display: flex; align-items: center;
+        justify-content: space-between; flex-wrap: wrap;
+        gap: 12px; padding: 10px 2px;
         font-family: 'JetBrains Mono', monospace;
-        font-size: 0.76rem;
-        color: #7B849A;
+        font-size: 0.76rem; color: #7B849A;
     }
 
-    .telemetry strong {
-        color: #E2E8F0;
-        font-weight: 600;
-    }
+    .telemetry strong { color: #E2E8F0; font-weight: 600; }
 
-    /* Output Dock */
     .output-shell {
-        margin-top: 22px;
-        padding: 20px 22px;
+        margin-top: 22px; padding: 20px 22px;
         border-radius: 18px;
         background: linear-gradient(180deg, rgba(16, 185, 129, 0.08) 0%, rgba(13, 15, 23, 0.85) 100%);
         border: 1px solid rgba(52, 211, 153, 0.24);
@@ -292,9 +240,7 @@ st.markdown(
     }
 
     audio {
-        width: 100%;
-        margin-top: 8px;
-        margin-bottom: 10px;
+        width: 100%; margin-top: 8px; margin-bottom: 10px;
         border-radius: 10px;
     }
 
@@ -317,10 +263,8 @@ st.markdown(
 
     .voice-meta {
         font-family: 'JetBrains Mono', monospace;
-        font-size: 0.71rem;
-        color: #64748B;
-        margin-top: 6px;
-        line-height: 1.4;
+        font-size: 0.71rem; color: #64748B;
+        margin-top: 6px; line-height: 1.4;
     }
     </style>
     """,
@@ -334,8 +278,7 @@ DEEPINFRA_BASE = "https://api.deepinfra.com"
 CHATTERBOX_ENDPOINT = f"{DEEPINFRA_BASE}/v1/inference/ResembleAI/chatterbox-turbo"
 VOICES_ENDPOINT = f"{DEEPINFRA_BASE}/v1/voices"
 
-# Safe per-request character cap for Chatterbox Turbo (~40s audio limit).
-MAX_CHARS_PER_CHUNK = 800
+MAX_CHARS_PER_CHUNK = 800  # Chatterbox Turbo safe per-request ceiling
 
 try:
     API_KEY = st.secrets["DEEPINFRA_KEY"]
@@ -348,64 +291,64 @@ AUTH_HEADERS = {
     "Content-Type": "application/json",
 }
 
-
 # ==============================================================================
-# VOICE LIBRARY (DeepInfra user-created voice clones)
+# VOICE CATALOG (DeepInfra /v1/voices)
 # ==============================================================================
-@st.cache_data(ttl=3600, show_spinner=False)
+@st.cache_data(ttl=300, show_spinner=False)
 def _fetch_deepinfra_voices(api_key: str) -> list[dict]:
-    try:
-        resp = requests.get(
-            VOICES_ENDPOINT,
-            headers={"Authorization": f"Bearer {api_key}"},
-            timeout=20,
-        )
-        resp.raise_for_status()
-        data = resp.json()
-        if isinstance(data, list):
-            return data
-        # Handle wrapped payloads defensively
+    """
+    DeepInfra returns voices under a 'voices' key. We also defensively check
+    other common shapes so this does not silently return [].
+    """
+    resp = requests.get(
+        VOICES_ENDPOINT,
+        headers={"Authorization": f"Bearer {api_key}"},
+        params={"includePublic": "true", "limit": 100},
+        timeout=20,
+    )
+    resp.raise_for_status()
+    data = resp.json()
+
+    if isinstance(data, list):
+        return data
+    if isinstance(data, dict):
         for key in ("voices", "data", "results", "items"):
-            if isinstance(data, dict) and key in data and isinstance(data[key], list):
+            if isinstance(data.get(key), list):
                 return data[key]
-        return []
-    except Exception:
-        return []
+    return []
 
 
 def fetch_voices_safe(api_key: str) -> tuple[list[dict], str | None]:
+    last_err = None
     for attempt in range(2):
         try:
             voices = _fetch_deepinfra_voices(api_key)
             if voices:
                 return voices, None
+            last_err = "empty voice list"
         except Exception as e:
-            if attempt == 1:
-                return [], str(e)
-            time.sleep(1.2)
-    return [], "voice catalog unavailable"
+            last_err = str(e)
+        time.sleep(0.8)
+    return [], last_err
 
 
 def build_cast_list(raw_voices: list[dict]) -> list[dict]:
-    """Normalize DeepInfra voice objects into a clean picker list."""
     cast = []
-    for i, v in enumerate(raw_voices):
+    for v in raw_voices:
         vid = v.get("voice_id") or v.get("id") or v.get("uuid")
         if not vid:
             continue
         raw_name = str(v.get("name") or v.get("display_name") or "").strip()
-        persona = raw_name or f"Voice {vid[:8]}"
-        # Guess gender for badge display; not critical.
+        persona = raw_name or f"Voice {str(vid)[:8]}"
         gender_raw = str(v.get("gender") or v.get("sex") or "").lower()
         gender = "female" if any(t in gender_raw for t in ("f", "female", "woman", "女")) else "male"
         tag = "[F]" if gender == "female" else "[M]"
-        display = f"{tag} {persona}"
         cast.append(
             {
-                "label": display,
+                "label": f"{tag} {persona}",
                 "persona": persona,
                 "gender": gender,
-                "raw_name": raw_name or vid[:6],
+                "raw_name": raw_name or str(vid)[:6],
                 "voice_id": str(vid),
             }
         )
@@ -441,9 +384,8 @@ if fetch_err:
         "Use Manual Voice ID mode below."
     )
 
-
 # ==============================================================================
-# VOICE PICKER (catalog + manual override)
+# VOICE PICKER
 # ==============================================================================
 def render_voice_picker(col, title: str, key_prefix: str, default_gender: str):
     with col:
@@ -476,9 +418,8 @@ def render_voice_picker(col, title: str, key_prefix: str, default_gender: str):
             )
             return chosen
 
-        # Catalog mode
         if not cast:
-            st.caption("No voices found in your DeepInfra account. Enable Manual mode.")
+            st.caption("No voices found. Enable Manual mode and paste a voice ID.")
             return {
                 "label": "(no voices)",
                 "persona": "—",
@@ -487,16 +428,14 @@ def render_voice_picker(col, title: str, key_prefix: str, default_gender: str):
                 "voice_id": "",
             }
 
-        # Prefer voices matching the requested default gender.
         preferred = [v for v in cast if v["gender"] == default_gender]
         pool = preferred or cast
         labels = [v["label"] for v in pool]
-        default_idx = 0
 
         selected_label = st.selectbox(
             title,
             labels,
-            index=default_idx,
+            index=0,
             key=f"{key_prefix}_select",
             label_visibility="collapsed",
         )
@@ -537,7 +476,6 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-# Chatterbox Turbo supported tags
 tag_cols = st.columns(6, gap="small")
 QUICK_TAGS = ["[laugh]", "[chuckle]", "[sigh]", "[gasp]", "[cough]", "[groan]"]
 for idx, tag in enumerate(QUICK_TAGS):
@@ -550,7 +488,6 @@ script_text = st.text_area(
     height=230,
     label_visibility="collapsed",
 )
-
 
 # ==============================================================================
 # PARSER · CHUNKER · WAV STITCHER
@@ -596,7 +533,6 @@ def split_into_chunks(text: str, max_chars: int = MAX_CHARS_PER_CHUNK) -> list[s
     if current:
         chunks.append(current.strip())
 
-    # Fallback hard-split for any single over-long sentence
     final = []
     for c in chunks:
         if len(c) <= max_chars:
@@ -608,11 +544,15 @@ def split_into_chunks(text: str, max_chars: int = MAX_CHARS_PER_CHUNK) -> list[s
 
 
 def concatenate_wav(chunks: list[bytes]) -> bytes:
-    """Properly concatenate WAV chunks using the wave module."""
+    """
+    Stitch WAV chunks with a proper header. If any chunk is not valid WAV
+    (e.g. an error payload), fall back to byte concat rather than crashing.
+    """
     if not chunks:
         return b""
     if len(chunks) == 1:
         return chunks[0]
+
     try:
         out_buf = io.BytesIO()
         with wave.open(out_buf, "wb") as out_wav:
@@ -625,7 +565,6 @@ def concatenate_wav(chunks: list[bytes]) -> bytes:
                     out_wav.writeframes(in_wav.readframes(in_wav.getnframes()))
         return out_buf.getvalue()
     except wave.Error:
-        # If any chunk isn't a valid WAV, fall back to byte concat.
         return b"".join(chunks)
 
 
@@ -634,13 +573,11 @@ def concatenate_wav(chunks: list[bytes]) -> bytes:
 # ==============================================================================
 segments = parse_script(script_text)
 total_chars = sum(len(s["text"]) for s in segments)
-
-# Predict chunk count
 predicted_chunks = sum(len(split_into_chunks(s["text"])) for s in segments)
 
 est_sec = int(total_chars / 13.5) if total_chars else 0
 est_min, est_rem = divmod(est_sec, 60)
-est_cost = total_chars / 1_000_000  # $1 / 1M chars on DeepInfra
+est_cost = total_chars / 1_000_000
 
 st.markdown(
     f"""
@@ -707,20 +644,24 @@ if generate_clicked:
 
         progress = st.progress(0, text="Preparing chunks…")
 
-        # Flatten (speaker, text) → list of (speaker, chunk) for progress tracking
         jobs = []
         for seg in segments:
-            chunks = split_into_chunks(seg["text"])
-            for c in chunks:
+            for c in split_into_chunks(seg["text"]):
                 jobs.append((seg["speaker"], c))
 
         for i, (spk, chunk) in enumerate(jobs):
             voice_id = speaker_a["voice_id"] if spk == "speaker_a" else speaker_b["voice_id"]
             try:
                 part = synth_chunk(chunk, voice_id)
+                if not part:
+                    raise RuntimeError("Empty audio response from Chatterbox")
                 audio_parts.append(part)
                 chunk_count += 1
             except requests.RequestException as e:
+                st.error(f"Chunk {i + 1}/{len(jobs)} failed: {e}")
+                failed = True
+                break
+            except Exception as e:
                 st.error(f"Chunk {i + 1}/{len(jobs)} failed: {e}")
                 failed = True
                 break
@@ -734,20 +675,25 @@ if generate_clicked:
         if not failed and audio_parts:
             try:
                 audio_bytes = concatenate_wav(audio_parts)
-                st.session_state["audio_bytes"] = audio_bytes
-                st.session_state["audio_meta"] = {
-                    "cast": f"{speaker_a['persona']} × {speaker_b['persona']}",
-                    "turns": len(segments),
-                    "chars": total_chars,
-                    "chunks": chunk_count,
-                }
+                if not audio_bytes:
+                    st.error("Concatenation produced empty audio.")
+                else:
+                    st.session_state["audio_bytes"] = audio_bytes
+                    st.session_state["audio_meta"] = {
+                        "cast": f"{speaker_a['persona']} × {speaker_b['persona']}",
+                        "turns": len(segments),
+                        "chars": total_chars,
+                        "chunks": chunk_count,
+                    }
             except Exception as e:
                 st.error(f"Audio concatenation failed: {e}")
 
 # ==============================================================================
 # OUTPUT DOCK
 # ==============================================================================
-if "audio_bytes" in st.session_state:
+audio_bytes = st.session_state.get("audio_bytes")
+
+if audio_bytes:
     meta = st.session_state.get("audio_meta", {})
     st.markdown(
         f"""
@@ -764,10 +710,15 @@ if "audio_bytes" in st.session_state:
         """,
         unsafe_allow_html=True,
     )
-    st.audio(st.session_state["audio_bytes"], format="audio/wav")
+    st.audio(audio_bytes, format="audio/wav")
+
+    # Reset pointer before passing a BytesIO to download_button.
+    audio_buf = io.BytesIO(audio_bytes)
+    audio_buf.seek(0)
+
     st.download_button(
         "Download Podcast WAV",
-        data=st.session_state["audio_bytes"],
+        data=audio_buf,
         file_name="lenchxos_podcast.wav",
         mime="audio/wav",
     )
