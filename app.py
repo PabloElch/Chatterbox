@@ -1,5 +1,7 @@
+import io
 import re
 import time
+import wave
 import requests
 import streamlit as st
 
@@ -14,7 +16,7 @@ st.set_page_config(
 )
 
 # ==============================================================================
-# SAAS STUDIO CSS
+# SAAS STUDIO CSS  (identical to MOSS studio look)
 # ==============================================================================
 st.markdown(
     """
@@ -124,7 +126,7 @@ st.markdown(
         50% { opacity: 0.4; transform: scale(0.8); }
     }
 
-    /* Clean Micro Headers (No heavy boxes) */
+    /* Clean Micro Headers */
     .field-head {
         display: flex;
         align-items: center;
@@ -153,19 +155,19 @@ st.markdown(
         border: 1px solid rgba(56, 189, 248, 0.32);
     }
 
-    .badge-zh {
+    .badge-manual {
         display: inline-block;
         font-size: 0.68rem;
         font-weight: 700;
         font-family: 'JetBrains Mono', monospace;
         padding: 2px 7px;
         border-radius: 6px;
-        background: rgba(244, 114, 182, 0.14);
-        color: #F9A8D4;
-        border: 1px solid rgba(244, 114, 182, 0.32);
+        background: rgba(250, 204, 21, 0.14);
+        color: #FDE047;
+        border: 1px solid rgba(250, 204, 21, 0.32);
     }
 
-    /* Streamlit Selectbox & Inputs */
+    /* Selectbox & Inputs */
     div[data-baseweb="select"] > div {
         background-color: #0D1018 !important;
         border: 1px solid rgba(255, 255, 255, 0.1) !important;
@@ -185,6 +187,22 @@ st.markdown(
     div[data-baseweb="popover"] ul {
         background-color: #0D1018 !important;
         border: 1px solid rgba(255, 255, 255, 0.12) !important;
+    }
+
+    .stTextInput input {
+        background-color: #0B0E16 !important;
+        border: 1px solid rgba(255, 255, 255, 0.1) !important;
+        border-radius: 12px !important;
+        color: #F1F5F9 !important;
+        font-size: 0.85rem !important;
+        font-family: 'JetBrains Mono', monospace !important;
+        padding: 11px 14px !important;
+        transition: border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .stTextInput input:focus {
+        border-color: #818CF8 !important;
+        box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.16) !important;
     }
 
     .stTextArea textarea {
@@ -310,185 +328,89 @@ st.markdown(
 )
 
 # ==============================================================================
-# API & FALLBACKS
+# API CONFIG — CHATTERBOX TURBO (DEEPINFRA)
 # ==============================================================================
-BASE_URL = "https://api.mosi.cn"
+DEEPINFRA_BASE = "https://api.deepinfra.com"
+CHATTERBOX_ENDPOINT = f"{DEEPINFRA_BASE}/v1/inference/ResembleAI/chatterbox-turbo"
+VOICES_ENDPOINT = f"{DEEPINFRA_BASE}/v1/voices"
 
-# Default working IDs from your account in case /voices temporarily 502s
-FALLBACK_VOICE_IDS = [
-    "caaa4b83-ab96-4bae-ba22-8ab7478ee19d",  # E1
-    "18921c0f-537b-5a63-b6c3-3958cf83bd8c",  # 11
-]
+# Safe per-request character cap for Chatterbox Turbo (~40s audio limit).
+MAX_CHARS_PER_CHUNK = 800
 
 try:
-    API_KEY = st.secrets["MOSS_API_KEY"]
+    API_KEY = st.secrets["DEEPINFRA_KEY"]
 except Exception:
-    st.error("Missing `MOSS_API_KEY` in Streamlit Secrets.")
+    st.error("Missing `DEEPINFRA_KEY` in Streamlit Secrets.")
     st.stop()
 
 AUTH_HEADERS = {
     "Authorization": f"Bearer {API_KEY}",
     "Content-Type": "application/json",
-    "Platform": "moss-platform",
 }
 
+
 # ==============================================================================
-# VOICE PERSONA & LANGUAGE CLASSIFIER
+# VOICE LIBRARY (DeepInfra user-created voice clones)
 # ==============================================================================
-CJK_RE = re.compile(r"[\u4e00-\u9fff]")
-
-EN_MALE_NAMES = ["Alex", "Leo", "Daniel", "Marcus", "Ethan", "Noah", "Lucas", "Julian"]
-EN_MALE_STYLES = ["Warm Male Host", "Deep Male Host", "Energetic Male Host", "Studio Male Narrator"]
-
-EN_FEMALE_NAMES = ["Emma", "Sophia", "Mia", "Olivia", "Ava", "Chloe", "Maya", "Hannah"]
-EN_FEMALE_STYLES = ["Warm Female Host", "Bright Female Host", "Calm Female Host", "Studio Female Host"]
-
-ZH_MALE_NAMES = ["Wei", "Chen", "Jun", "Hao", "Lin", "Ming", "Tao", "Zhe"]
-ZH_MALE_STYLES = ["Mandarin Male Host", "Warm Male (ZH)", "Studio Male (ZH)", "Broadcast Male (ZH)"]
-
-ZH_FEMALE_NAMES = ["Mei", "Lina", "Xinyi", "Jing", "Yan", "Qing", "Rou", "Yue"]
-ZH_FEMALE_STYLES = ["Mandarin Female Host", "Warm Female (ZH)", "Studio Female (ZH)", "Broadcast Female (ZH)"]
-
-
-def detect_language(v: dict) -> str:
-    """
-    Classify voice as 'EN' (English) or 'ZH' (Chinese).
-    Handles E1/E2 English presets, CJK names, language metadata, and numeric Chinese presets like 11.
-    """
-    name = str(v.get("name") or v.get("display_name") or "").strip()
-    meta = " ".join(
-        str(v.get(k, "")).lower()
-        for k in ("language", "lang", "locale", "description", "category", "tags")
-    )
-
-    # Explicit CJK characters in voice name/description -> Chinese
-    if CJK_RE.search(name) or CJK_RE.search(meta):
-        return "ZH"
-
-    # English preset codes like E1, E2, M1_EN or language fields
-    if re.match(r"^[eE]\d+$", name) or re.search(r"\b(en|eng|english|us|uk)\b", meta):
-        return "EN"
-
-    # Chinese metadata markers
-    if re.search(r"\b(zh|zho|chn|chinese|cmn|mandarin)\b", meta):
-        return "ZH"
-
-    # Pure numeric preset codes like "11", "1", "2" in MOSS are typically Chinese/multilingual presets
-    if re.match(r"^\d+$", name):
-        return "ZH"
-
-    # Fallback: E-prefixed names are English
-    if name.upper().startswith("E"):
-        return "EN"
-
-    return "ZH"
+@st.cache_data(ttl=3600, show_spinner=False)
+def _fetch_deepinfra_voices(api_key: str) -> list[dict]:
+    try:
+        resp = requests.get(
+            VOICES_ENDPOINT,
+            headers={"Authorization": f"Bearer {api_key}"},
+            timeout=20,
+        )
+        resp.raise_for_status()
+        data = resp.json()
+        if isinstance(data, list):
+            return data
+        # Handle wrapped payloads defensively
+        for key in ("voices", "data", "results", "items"):
+            if isinstance(data, dict) and key in data and isinstance(data[key], list):
+                return data[key]
+        return []
+    except Exception:
+        return []
 
 
-def detect_gender(v: dict, fallback_index: int) -> str:
-    raw = " ".join(
-        str(v.get(k, "")).lower()
-        for k in ("gender", "sex", "name", "display_name", "description", "tags")
-    )
-    if any(tok in raw for tok in ("female", "woman", "girl", "女", "f1", "f0")):
-        return "female"
-    if any(tok in raw for tok in ("male", "man", "boy", "男", "m1", "m0")):
-        return "male"
-    return "male" if fallback_index % 2 == 0 else "female"
+def fetch_voices_safe(api_key: str) -> tuple[list[dict], str | None]:
+    for attempt in range(2):
+        try:
+            voices = _fetch_deepinfra_voices(api_key)
+            if voices:
+                return voices, None
+        except Exception as e:
+            if attempt == 1:
+                return [], str(e)
+            time.sleep(1.2)
+    return [], "voice catalog unavailable"
 
 
 def build_cast_list(raw_voices: list[dict]) -> list[dict]:
-    counters = {
-        ("EN", "male"): 0,
-        ("EN", "female"): 0,
-        ("ZH", "male"): 0,
-        ("ZH", "female"): 0,
-    }
+    """Normalize DeepInfra voice objects into a clean picker list."""
     cast = []
-
     for i, v in enumerate(raw_voices):
-        vid = v.get("id")
+        vid = v.get("voice_id") or v.get("id") or v.get("uuid")
         if not vid:
             continue
-
         raw_name = str(v.get("name") or v.get("display_name") or "").strip()
-        lang = detect_language(v)
-        gender = detect_gender(v, i)
-        idx = counters[(lang, gender)]
-        counters[(lang, gender)] += 1
-
-        if lang == "EN" and gender == "male":
-            persona = EN_MALE_NAMES[idx % len(EN_MALE_NAMES)]
-            style = EN_MALE_STYLES[idx % len(EN_MALE_STYLES)]
-            code = f"EN · M"
-        elif lang == "EN" and gender == "female":
-            persona = EN_FEMALE_NAMES[idx % len(EN_FEMALE_NAMES)]
-            style = EN_FEMALE_STYLES[idx % len(EN_FEMALE_STYLES)]
-            code = f"EN · F"
-        elif lang == "ZH" and gender == "male":
-            persona = ZH_MALE_NAMES[idx % len(ZH_MALE_NAMES)]
-            style = ZH_MALE_STYLES[idx % len(ZH_MALE_STYLES)]
-            code = f"ZH · M"
-        else:
-            persona = ZH_FEMALE_NAMES[idx % len(ZH_FEMALE_NAMES)]
-            style = ZH_FEMALE_STYLES[idx % len(ZH_FEMALE_STYLES)]
-            code = f"ZH · F"
-
-        tag = "[EN]" if lang == "EN" else "[ZH]"
-        display = f"{tag} {persona} — {style}" + (f" ({raw_name})" if raw_name and raw_name != vid[:8] else "")
-
+        persona = raw_name or f"Voice {vid[:8]}"
+        # Guess gender for badge display; not critical.
+        gender_raw = str(v.get("gender") or v.get("sex") or "").lower()
+        gender = "female" if any(t in gender_raw for t in ("f", "female", "woman", "女")) else "male"
+        tag = "[F]" if gender == "female" else "[M]"
+        display = f"{tag} {persona}"
         cast.append(
             {
                 "label": display,
                 "persona": persona,
-                "style": style,
-                "lang": lang,
                 "gender": gender,
-                "code": code,
                 "raw_name": raw_name or vid[:6],
-                "voice_id": vid,
+                "voice_id": str(vid),
             }
         )
-
-    # Ensure clean ordering: English Male, English Female, Chinese Male, Chinese Female
-    order = {("EN", "male"): 0, ("EN", "female"): 1, ("ZH", "male"): 2, ("ZH", "female"): 3}
-    cast.sort(key=lambda x: (order[(x["lang"], x["gender"])], x["persona"]))
+    cast.sort(key=lambda x: (x["gender"], x["persona"].lower()))
     return cast
-
-
-# ==============================================================================
-# FETCH VOICES (Single-page + Retry + Fallback)
-# ==============================================================================
-@st.cache_data(ttl=3600, show_spinner=False)
-def _fetch_voices_raw(api_key: str, limit: int = 100) -> list[dict]:
-    resp = requests.get(
-        f"{BASE_URL}/v1/audio/voices",
-        headers={
-            "Authorization": f"Bearer {api_key}",
-            "Platform": "moss-platform",
-        },
-        params={"limit": limit},
-        timeout=25,
-    )
-    resp.raise_for_status()
-    return resp.json().get("data", [])
-
-
-def fetch_voices_safe(api_key: str) -> tuple[list[dict], str | None]:
-    last_err = None
-    for attempt in range(3):
-        try:
-            return _fetch_voices_raw(api_key), None
-        except requests.RequestException as e:
-            last_err = str(e)
-            if attempt < 2:
-                time.sleep(1.5 * (attempt + 1))
-
-    # Fallback so studio still works if /voices returns 502
-    fallback_raw = [
-        {"id": FALLBACK_VOICE_IDS[0], "name": "E1", "gender": "female", "language": "en"},
-        {"id": FALLBACK_VOICE_IDS[1], "name": "11", "gender": "male", "language": "zh"},
-    ]
-    return fallback_raw, last_err
 
 
 # ==============================================================================
@@ -501,10 +423,10 @@ st.markdown(
             <div class="brand-mark">L</div>
             <div>
                 <div class="brand-name">Lenchxos AI Studio</div>
-                <div class="brand-sub">multi-speaker neural podcast workspace</div>
+                <div class="brand-sub">chatterbox turbo podcast workspace</div>
             </div>
         </div>
-        <div class="engine-pill"><span class="live-dot"></span> MOSS-TTSD 1.0</div>
+        <div class="engine-pill"><span class="live-dot"></span> CHATTERBOX TURBO</div>
     </div>
     """,
     unsafe_allow_html=True,
@@ -514,73 +436,62 @@ raw_voices, fetch_err = fetch_voices_safe(API_KEY)
 cast = build_cast_list(raw_voices)
 
 if fetch_err:
-    st.caption(f"Voice catalog fallback active ({fetch_err.split(':')[0]}). Showing cached studio presets.")
+    st.caption(
+        f"Voice catalog unavailable ({fetch_err.split(':')[0]}). "
+        "Use Manual Voice ID mode below."
+    )
 
 
 # ==============================================================================
-# VOICE CAST STRIP (With Manual Voice ID Override)
+# VOICE PICKER (catalog + manual override)
 # ==============================================================================
-def render_voice_picker(col, title: str, key_prefix: str, default_lang: str, default_gender: str):
+def render_voice_picker(col, title: str, key_prefix: str, default_gender: str):
     with col:
-        head_col1, head_col2 = st.columns([1.5, 1])
-        with head_col1:
-            st.markdown(f'<div class="field-label">{title}</div>', unsafe_allow_html=True)
-        with head_col2:
-            lang_filter = st.selectbox(
-                f"{key_prefix} language",
-                ["EN (English)", "ZH (Chinese)", "All Languages"],
-                index=0 if default_lang == "EN" else 1,
-                key=f"{key_prefix}_lang_filter",
-                label_visibility="collapsed",
-            )
+        st.markdown(f'<div class="field-label">{title}</div>', unsafe_allow_html=True)
 
-        # ---- NEW: Manual override toggle ----
         manual_mode = st.checkbox(
-            f"Manual Voice ID ({title.split('·')[0].strip()})",
-            key=f"{key_prefix}_manual_toggle",
-            help="Type or paste your own voice ID instead of picking from the catalog.",
+            "Manual voice ID",
+            key=f"{key_prefix}_manual",
+            help="Paste a voice ID from your DeepInfra account instead of picking from the catalog.",
         )
-
-        lang_code = "EN" if lang_filter.startswith("EN") else ("ZH" if lang_filter.startswith("ZH") else "ALL")
 
         if manual_mode:
             manual_id = st.text_input(
-                f"Paste voice ID for {title}",
+                f"{title} voice ID",
                 key=f"{key_prefix}_manual_id",
-                placeholder="e.g. caaa4b83-ab96-4bae-ba22-8ab7478ee19d",
+                placeholder="e.g. abcd1234abcd1234abcd",
                 label_visibility="collapsed",
             ).strip()
-
             chosen = {
-                "label": f"Custom ID: {manual_id[:12]}…" if manual_id else "Custom ID (empty)",
-                "persona": "Custom",
-                "style": "Manual Voice",
-                "lang": lang_code if lang_code != "ALL" else "EN",
+                "label": f"Custom · {manual_id[:10]}…" if manual_id else "Custom · (empty)",
+                "persona": "Manual",
                 "gender": default_gender,
-                "code": f"{lang_code if lang_code != 'ALL' else 'EN'} · ?",
                 "raw_name": manual_id[:8] if manual_id else "(none)",
                 "voice_id": manual_id,
             }
-            if not manual_id:
-                st.caption("Paste a valid voice ID to enable generation with this speaker.")
             st.markdown(
-                f'<div class="voice-meta"><span class="badge-en">MANUAL</span> '
+                f'<div class="voice-meta"><span class="badge-manual">MANUAL</span> '
                 f'&nbsp;id: {manual_id[:16] + "…" if len(manual_id) > 16 else manual_id or "(empty)"}</div>',
                 unsafe_allow_html=True,
             )
             return chosen
 
-        # ---- Catalog mode (original behavior) ----
-        pool = [v for v in cast if lang_code == "ALL" or v["lang"] == lang_code]
-        if not pool:
-            pool = cast
+        # Catalog mode
+        if not cast:
+            st.caption("No voices found in your DeepInfra account. Enable Manual mode.")
+            return {
+                "label": "(no voices)",
+                "persona": "—",
+                "gender": default_gender,
+                "raw_name": "(none)",
+                "voice_id": "",
+            }
 
-        preferred = [v for v in pool if v["lang"] == default_lang and v["gender"] == default_gender]
-        if not preferred:
-            preferred = [v for v in pool if v["gender"] == default_gender] or pool
-
+        # Prefer voices matching the requested default gender.
+        preferred = [v for v in cast if v["gender"] == default_gender]
+        pool = preferred or cast
         labels = [v["label"] for v in pool]
-        default_idx = pool.index(preferred[0]) if preferred and preferred[0] in pool else 0
+        default_idx = 0
 
         selected_label = st.selectbox(
             title,
@@ -591,28 +502,28 @@ def render_voice_picker(col, title: str, key_prefix: str, default_lang: str, def
         )
         chosen = next(v for v in pool if v["label"] == selected_label)
 
-        badge_cls = "badge-en" if chosen["lang"] == "EN" else "badge-zh"
-        badge_txt = "ENGLISH · EN" if chosen["lang"] == "EN" else "CHINESE · ZH"
+        badge_cls = "badge-en"
+        badge_txt = "MALE" if chosen["gender"] == "male" else "FEMALE"
         st.markdown(
             f'<div class="voice-meta"><span class="{badge_cls}">{badge_txt}</span> '
-            f'&nbsp;{chosen["code"]} · raw: {chosen["raw_name"]} · id: {chosen["voice_id"][:8]}…</div>',
+            f'&nbsp;raw: {chosen["raw_name"]} · id: {chosen["voice_id"][:8]}…</div>',
             unsafe_allow_html=True,
         )
         return chosen
 
 
 col_a, col_b = st.columns(2, gap="medium")
-speaker_a = render_voice_picker(col_a, "HOST A · PRIMARY VOICE", "host_a", "EN", "male")
-speaker_b = render_voice_picker(col_b, "HOST B · CO-HOST VOICE", "host_b", "EN", "female")
+speaker_a = render_voice_picker(col_a, "HOST A · PRIMARY VOICE", "host_a", "male")
+speaker_b = render_voice_picker(col_b, "HOST B · CO-HOST VOICE", "host_b", "female")
 
 # ==============================================================================
 # SCRIPT CANVAS + EMOTION TOOLBAR
 # ==============================================================================
 if "script_text" not in st.session_state:
     st.session_state["script_text"] = (
-        "A: Welcome back to the show! Today we're building an AI-generated podcast studio.\n"
+        "A: Welcome back to Lenchxos AI Studio. I'm Alex, and today we're diving into podcasting.\n"
         "B: [laugh] I'm genuinely excited. It only took us three years of planning!\n"
-        "A: Better late than never. Let's dive right into the workflow.\n"
+        "A: [chuckle] Better late than never. Let's dive right into the workflow.\n"
         "B: [sigh] Please keep the dad jokes to a minimum this time."
     )
 
@@ -621,10 +532,14 @@ def insert_tag(tag: str):
     st.session_state["script_text"] = st.session_state["script_text"].rstrip() + f" {tag} "
 
 
-st.markdown('<div class="field-label" style="margin-top:18px;">DIALOGUE SCRIPT · USE A: / B: PREFIXES</div>', unsafe_allow_html=True)
+st.markdown(
+    '<div class="field-label" style="margin-top:18px;">DIALOGUE SCRIPT · USE A: / B: PREFIXES</div>',
+    unsafe_allow_html=True,
+)
 
+# Chatterbox Turbo supported tags
 tag_cols = st.columns(6, gap="small")
-QUICK_TAGS = ["[laugh]", "[sigh]", "[cheerful]", "[whisper]", "[gasp]", "[cough]"]
+QUICK_TAGS = ["[laugh]", "[chuckle]", "[sigh]", "[gasp]", "[cough]", "[groan]"]
 for idx, tag in enumerate(QUICK_TAGS):
     with tag_cols[idx]:
         st.button(tag, key=f"chip_{idx}", on_click=insert_tag, args=(tag,), use_container_width=True)
@@ -638,7 +553,7 @@ script_text = st.text_area(
 
 
 # ==============================================================================
-# PARSER & TELEMETRY
+# PARSER · CHUNKER · WAV STITCHER
 # ==============================================================================
 def parse_script(raw: str) -> list[dict]:
     segments = []
@@ -665,25 +580,86 @@ def parse_script(raw: str) -> list[dict]:
     return segments
 
 
+def split_into_chunks(text: str, max_chars: int = MAX_CHARS_PER_CHUNK) -> list[str]:
+    if len(text) <= max_chars:
+        return [text]
+    sentences = re.split(r"(?<=[.!?])\s+", text)
+    chunks, current = [], ""
+    for sent in sentences:
+        if not sent:
+            continue
+        if current and len(current) + 1 + len(sent) > max_chars:
+            chunks.append(current.strip())
+            current = sent
+        else:
+            current = f"{current} {sent}".strip() if current else sent
+    if current:
+        chunks.append(current.strip())
+
+    # Fallback hard-split for any single over-long sentence
+    final = []
+    for c in chunks:
+        if len(c) <= max_chars:
+            final.append(c)
+        else:
+            for i in range(0, len(c), max_chars):
+                final.append(c[i:i + max_chars])
+    return final or [text]
+
+
+def concatenate_wav(chunks: list[bytes]) -> bytes:
+    """Properly concatenate WAV chunks using the wave module."""
+    if not chunks:
+        return b""
+    if len(chunks) == 1:
+        return chunks[0]
+    try:
+        out_buf = io.BytesIO()
+        with wave.open(out_buf, "wb") as out_wav:
+            params_set = False
+            for chunk in chunks:
+                with wave.open(io.BytesIO(chunk), "rb") as in_wav:
+                    if not params_set:
+                        out_wav.setparams(in_wav.getparams())
+                        params_set = True
+                    out_wav.writeframes(in_wav.readframes(in_wav.getnframes()))
+        return out_buf.getvalue()
+    except wave.Error:
+        # If any chunk isn't a valid WAV, fall back to byte concat.
+        return b"".join(chunks)
+
+
+# ==============================================================================
+# TELEMETRY
+# ==============================================================================
 segments = parse_script(script_text)
 total_chars = sum(len(s["text"]) for s in segments)
+
+# Predict chunk count
+predicted_chunks = sum(len(split_into_chunks(s["text"])) for s in segments)
+
 est_sec = int(total_chars / 13.5) if total_chars else 0
 est_min, est_rem = divmod(est_sec, 60)
+est_cost = total_chars / 1_000_000  # $1 / 1M chars on DeepInfra
 
 st.markdown(
     f"""
     <div class="telemetry">
         <span>TURNS <strong>{len(segments)}</strong></span>
         <span>CHARS <strong>{total_chars:,}</strong></span>
+        <span>CHUNKS <strong>{predicted_chunks}</strong></span>
         <span>EST. RUNTIME <strong>~{est_min}m {est_rem:02d}s</strong></span>
-        <span>CAST <strong>{speaker_a['persona']} ({speaker_a['lang']}) × {speaker_b['persona']} ({speaker_b['lang']})</strong></span>
+        <span>EST. COST <strong>${est_cost:.4f}</strong></span>
     </div>
     """,
     unsafe_allow_html=True,
 )
 
-if total_chars > 45000:
-    st.warning("Script exceeds ~45,000 characters (~40 min). Split into two parts for single-call stability.")
+if total_chars > 100000:
+    st.warning(
+        "Script exceeds ~100,000 characters. Very long scripts may take several minutes. "
+        "Consider splitting into parts for reliability."
+    )
 
 # ==============================================================================
 # RENDER BAR
@@ -694,47 +670,79 @@ with render_col1:
 with render_col2:
     model_choice = st.selectbox(
         "Model",
-        ["moss-ttsd-1.0"],
+        ["chatterbox-turbo"],
         index=0,
         label_visibility="collapsed",
     )
+
+# ==============================================================================
+# SYNTHESIS
+# ==============================================================================
+def synth_chunk(text: str, voice_id: str) -> bytes:
+    payload = {
+        "input": text,
+        "voice": voice_id,
+        "response_format": "wav",
+        "exaggeration": 0.5,
+    }
+    resp = requests.post(
+        CHATTERBOX_ENDPOINT,
+        headers=AUTH_HEADERS,
+        json=payload,
+        timeout=180,
+    )
+    resp.raise_for_status()
+    return resp.content
+
 
 if generate_clicked:
     if not segments:
         st.error("No dialogue lines found. Prefix lines with `A:` or `B:`.")
     elif not speaker_a["voice_id"] or not speaker_b["voice_id"]:
-        st.error("One or both voice IDs are empty. Paste a valid voice ID or pick from the catalog.")
+        st.error("One or both voice IDs are empty. Pick a voice or paste a manual ID.")
     else:
-        payload = {
-            "model": model_choice,
-            "speakers": [
-                {"id": "speaker_a", "voice_id": speaker_a["voice_id"]},
-                {"id": "speaker_b", "voice_id": speaker_b["voice_id"]},
-            ],
-            "segments": segments,
-            "response_format": "wav",
-            "delivery_method": "audio",
-        }
+        audio_parts: list[bytes] = []
+        chunk_count = 0
+        failed = False
 
-        with st.spinner(f"Synthesizing {speaker_a['persona']} & {speaker_b['persona']}..."):
+        progress = st.progress(0, text="Preparing chunks…")
+
+        # Flatten (speaker, text) → list of (speaker, chunk) for progress tracking
+        jobs = []
+        for seg in segments:
+            chunks = split_into_chunks(seg["text"])
+            for c in chunks:
+                jobs.append((seg["speaker"], c))
+
+        for i, (spk, chunk) in enumerate(jobs):
+            voice_id = speaker_a["voice_id"] if spk == "speaker_a" else speaker_b["voice_id"]
             try:
-                resp = requests.post(
-                    f"{BASE_URL}/v1/audio/speech/speakers",
-                    headers=AUTH_HEADERS,
-                    json=payload,
-                    timeout=900,
-                )
-                if resp.status_code != 200:
-                    st.error(f"API {resp.status_code}: {resp.text}")
-                else:
-                    st.session_state["audio_bytes"] = resp.content
-                    st.session_state["audio_meta"] = {
-                        "cast": f"{speaker_a['persona']} ({speaker_a['lang']}) × {speaker_b['persona']} ({speaker_b['lang']})",
-                        "turns": len(segments),
-                        "chars": total_chars,
-                    }
+                part = synth_chunk(chunk, voice_id)
+                audio_parts.append(part)
+                chunk_count += 1
             except requests.RequestException as e:
-                st.error(f"Request failed: {e}")
+                st.error(f"Chunk {i + 1}/{len(jobs)} failed: {e}")
+                failed = True
+                break
+            progress.progress(
+                (i + 1) / len(jobs),
+                text=f"Synthesizing chunk {i + 1} of {len(jobs)}…",
+            )
+
+        progress.empty()
+
+        if not failed and audio_parts:
+            try:
+                audio_bytes = concatenate_wav(audio_parts)
+                st.session_state["audio_bytes"] = audio_bytes
+                st.session_state["audio_meta"] = {
+                    "cast": f"{speaker_a['persona']} × {speaker_b['persona']}",
+                    "turns": len(segments),
+                    "chars": total_chars,
+                    "chunks": chunk_count,
+                }
+            except Exception as e:
+                st.error(f"Audio concatenation failed: {e}")
 
 # ==============================================================================
 # OUTPUT DOCK
@@ -749,7 +757,8 @@ if "audio_bytes" in st.session_state:
                 <span class="badge-en">WAV · READY</span>
             </div>
             <div class="voice-meta" style="margin-bottom:10px;">
-                {meta.get('cast', '')} · {meta.get('turns', 0)} turns · {meta.get('chars', 0):,} chars
+                {meta.get('cast', '')} · {meta.get('turns', 0)} turns ·
+                {meta.get('chunks', 0)} chunks · {meta.get('chars', 0):,} chars
             </div>
         </div>
         """,
