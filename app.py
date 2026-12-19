@@ -16,7 +16,7 @@ st.set_page_config(
 )
 
 # ==============================================================================
-# SAAS STUDIO CSS  (identical to MOSS studio look)
+# SAAS STUDIO CSS  (MOSS studio look, unchanged)
 # ==============================================================================
 st.markdown(
     """
@@ -119,13 +119,22 @@ st.markdown(
         border: 1px solid rgba(56, 189, 248, 0.32);
     }
 
-    .badge-manual {
+    .badge-male {
         display: inline-block; font-size: 0.68rem; font-weight: 700;
         font-family: 'JetBrains Mono', monospace;
         padding: 2px 7px; border-radius: 6px;
-        background: rgba(250, 204, 21, 0.14);
-        color: #FDE047;
-        border: 1px solid rgba(250, 204, 21, 0.32);
+        background: rgba(99, 102, 241, 0.16);
+        color: #C7D2FE;
+        border: 1px solid rgba(99, 102, 241, 0.36);
+    }
+
+    .badge-female {
+        display: inline-block; font-size: 0.68rem; font-weight: 700;
+        font-family: 'JetBrains Mono', monospace;
+        padding: 2px 7px; border-radius: 6px;
+        background: rgba(236, 72, 153, 0.16);
+        color: #F9A8D4;
+        border: 1px solid rgba(236, 72, 153, 0.36);
     }
 
     div[data-baseweb="select"] > div {
@@ -157,7 +166,6 @@ st.markdown(
         font-size: 0.85rem !important;
         font-family: 'JetBrains Mono', monospace !important;
         padding: 11px 14px !important;
-        transition: border-color 0.18s ease, box-shadow 0.18s ease;
     }
 
     .stTextInput input:focus {
@@ -266,6 +274,13 @@ st.markdown(
         font-size: 0.71rem; color: #64748B;
         margin-top: 6px; line-height: 1.4;
     }
+
+    div[data-testid="stExpander"] {
+        background: rgba(13, 15, 23, 0.72);
+        border: 1px solid rgba(255, 255, 255, 0.08) !important;
+        border-radius: 14px !important;
+        margin-bottom: 10px;
+    }
     </style>
     """,
     unsafe_allow_html=True,
@@ -277,8 +292,10 @@ st.markdown(
 DEEPINFRA_BASE = "https://api.deepinfra.com"
 CHATTERBOX_ENDPOINT = f"{DEEPINFRA_BASE}/v1/inference/ResembleAI/chatterbox-turbo"
 VOICES_ENDPOINT = f"{DEEPINFRA_BASE}/v1/voices"
+VOICE_ADD_ENDPOINT = f"{DEEPINFRA_BASE}/v1/voices/add"
 
-MAX_CHARS_PER_CHUNK = 800  # Chatterbox Turbo safe per-request ceiling
+MAX_CHARS_PER_CHUNK = 800      # safe per-request ceiling for Chatterbox Turbo
+CHUNK_GAP_SECONDS = 0.15       # silence inserted between stitched chunks
 
 try:
     API_KEY = st.secrets["DEEPINFRA_KEY"]
@@ -292,29 +309,21 @@ AUTH_HEADERS = {
 }
 
 # ==============================================================================
-# VOICE CATALOG (DeepInfra /v1/voices)
+# VOICE CATALOG
 # ==============================================================================
 @st.cache_data(ttl=300, show_spinner=False)
 def _fetch_deepinfra_voices(api_key: str) -> list[dict]:
-    """
-    DeepInfra returns voices under a 'voices' key. We also defensively check
-    other common shapes so this does not silently return [].
-    """
     resp = requests.get(
         VOICES_ENDPOINT,
         headers={"Authorization": f"Bearer {api_key}"},
-        params={"includePublic": "true", "limit": 100},
         timeout=20,
     )
     resp.raise_for_status()
     data = resp.json()
-
+    if isinstance(data, dict) and isinstance(data.get("voices"), list):
+        return data["voices"]
     if isinstance(data, list):
         return data
-    if isinstance(data, dict):
-        for key in ("voices", "data", "results", "items"):
-            if isinstance(data.get(key), list):
-                return data[key]
     return []
 
 
@@ -323,13 +332,27 @@ def fetch_voices_safe(api_key: str) -> tuple[list[dict], str | None]:
     for attempt in range(2):
         try:
             voices = _fetch_deepinfra_voices(api_key)
-            if voices:
-                return voices, None
-            last_err = "empty voice list"
+            return voices, None
         except Exception as e:
             last_err = str(e)
-        time.sleep(0.8)
+            time.sleep(0.8)
     return [], last_err
+
+
+def infer_gender(v: dict) -> str:
+    """
+    Check 'female' before 'male' — 'female' contains 'male' as a substring.
+    Looks at description, name, and explicit gender fields.
+    """
+    text = " ".join(
+        str(v.get(k, "")).lower()
+        for k in ("description", "name", "display_name", "gender", "sex", "tags")
+    )
+    if any(tok in text for tok in ("female", "woman", "girl", "女", "f1", "f0")):
+        return "female"
+    if any(tok in text for tok in ("male", "man", "boy", "男", "m1", "m0")):
+        return "male"
+    return "neutral"
 
 
 def build_cast_list(raw_voices: list[dict]) -> list[dict]:
@@ -339,20 +362,22 @@ def build_cast_list(raw_voices: list[dict]) -> list[dict]:
         if not vid:
             continue
         raw_name = str(v.get("name") or v.get("display_name") or "").strip()
+        desc = str(v.get("description") or "").strip()
         persona = raw_name or f"Voice {str(vid)[:8]}"
-        gender_raw = str(v.get("gender") or v.get("sex") or "").lower()
-        gender = "female" if any(t in gender_raw for t in ("f", "female", "woman", "女")) else "male"
-        tag = "[F]" if gender == "female" else "[M]"
+        gender = infer_gender(v)
+        tag = {"male": "[M]", "female": "[F]"}.get(gender, "[?]")
         cast.append(
             {
-                "label": f"{tag} {persona}",
+                "label": f"{tag} {persona}" + (f" — {desc}" if desc else ""),
                 "persona": persona,
+                "description": desc,
                 "gender": gender,
                 "raw_name": raw_name or str(vid)[:6],
                 "voice_id": str(vid),
             }
         )
-    cast.sort(key=lambda x: (x["gender"], x["persona"].lower()))
+    order = {"male": 0, "female": 1, "neutral": 2}
+    cast.sort(key=lambda x: (order.get(x["gender"], 3), x["persona"].lower()))
     return cast
 
 
@@ -378,74 +403,127 @@ st.markdown(
 raw_voices, fetch_err = fetch_voices_safe(API_KEY)
 cast = build_cast_list(raw_voices)
 
+# Only inject 'builtin' if the catalog is empty, so the app still works on a fresh account.
+if not cast:
+    cast = [{
+        "label": "[M] Builtin Speaker",
+        "persona": "Builtin",
+        "description": "Default built-in Chatterbox speaker",
+        "gender": "male",
+        "raw_name": "builtin",
+        "voice_id": "builtin",
+    }]
+
 if fetch_err:
     st.caption(
-        f"Voice catalog unavailable ({fetch_err.split(':')[0]}). "
-        "Use Manual Voice ID mode below."
+        f"Could not reach the voice catalog ({fetch_err.split(':')[0]}). "
+        "Using fallback voices; try the Refresh button below."
     )
 
 # ==============================================================================
-# VOICE PICKER
+# VOICE CLONING PANEL (DeepInfra /v1/voices/add — field name is 'files')
+# ==============================================================================
+if "clone_msg" in st.session_state:
+    st.success(st.session_state.pop("clone_msg"))
+
+with st.expander("🎙️ Clone a Voice (upload a 5–10s reference clip)", expanded=False):
+    st.caption(
+        "Upload a clean WAV or MP3 of a single speaker, at least 5 seconds long. "
+        "The new voice appears in the dropdowns below immediately after cloning."
+    )
+    up_col1, up_col2 = st.columns([1.4, 1], gap="medium")
+    with up_col1:
+        clone_file = st.file_uploader(
+            "Reference audio",
+            type=["wav", "mp3", "flac"],
+            key="clone_uploader",
+            label_visibility="collapsed",
+        )
+    with up_col2:
+        clone_name = st.text_input(
+            "Voice name",
+            key="clone_name",
+            placeholder="e.g. Emma — Female Host",
+            label_visibility="collapsed",
+        )
+    clone_desc = st.text_input(
+        "Description (helps gender detection, e.g. 'English female podcast host')",
+        key="clone_desc",
+        placeholder="English male/female podcast host",
+    )
+
+    if st.button("Clone Voice", key="clone_btn"):
+        if not clone_file:
+            st.warning("Upload a reference audio file first.")
+        elif not clone_name.strip():
+            st.warning("Give the voice a name.")
+        else:
+            with st.spinner("Uploading reference clip and creating voice…"):
+                try:
+                    files = {
+                        "files": (
+                            clone_file.name,
+                            clone_file.getvalue(),
+                            clone_file.type or "audio/wav",
+                        )
+                    }
+                    data = {
+                        "name": clone_name.strip(),
+                        "description": (clone_desc.strip() or "Custom cloned voice"),
+                    }
+                    resp = requests.post(
+                        VOICE_ADD_ENDPOINT,
+                        headers={"Authorization": f"Bearer {API_KEY}"},
+                        files=files,
+                        data=data,
+                        timeout=120,
+                    )
+                    if resp.status_code != 200:
+                        st.error(f"Clone failed (HTTP {resp.status_code}): {resp.text}")
+                    else:
+                        result = resp.json()
+                        voice_id = result.get("voice_id")
+                        if voice_id:
+                            st.session_state["clone_msg"] = (
+                                f"✅ Voice created — **{result.get('name', clone_name)}** · "
+                                f"`voice_id`: `{voice_id}`"
+                            )
+                            _fetch_deepinfra_voices.clear()
+                            st.rerun()
+                        else:
+                            st.error(f"API returned no voice_id: {result}")
+                except Exception as e:
+                    st.error(f"Clone failed: {e}")
+
+# ==============================================================================
+# VOICE PICKERS
 # ==============================================================================
 def render_voice_picker(col, title: str, key_prefix: str, default_gender: str):
     with col:
         st.markdown(f'<div class="field-label">{title}</div>', unsafe_allow_html=True)
 
-        manual_mode = st.checkbox(
-            "Manual voice ID",
-            key=f"{key_prefix}_manual",
-            help="Paste a voice ID from your DeepInfra account instead of picking from the catalog.",
-        )
+        # Show all voices in both pickers, but pre-select the preferred gender.
+        preferred_indices = [i for i, v in enumerate(cast) if v["gender"] == default_gender]
+        default_idx = preferred_indices[0] if preferred_indices else 0
 
-        if manual_mode:
-            manual_id = st.text_input(
-                f"{title} voice ID",
-                key=f"{key_prefix}_manual_id",
-                placeholder="e.g. abcd1234abcd1234abcd",
-                label_visibility="collapsed",
-            ).strip()
-            chosen = {
-                "label": f"Custom · {manual_id[:10]}…" if manual_id else "Custom · (empty)",
-                "persona": "Manual",
-                "gender": default_gender,
-                "raw_name": manual_id[:8] if manual_id else "(none)",
-                "voice_id": manual_id,
-            }
-            st.markdown(
-                f'<div class="voice-meta"><span class="badge-manual">MANUAL</span> '
-                f'&nbsp;id: {manual_id[:16] + "…" if len(manual_id) > 16 else manual_id or "(empty)"}</div>',
-                unsafe_allow_html=True,
-            )
-            return chosen
-
-        if not cast:
-            st.caption("No voices found. Enable Manual mode and paste a voice ID.")
-            return {
-                "label": "(no voices)",
-                "persona": "—",
-                "gender": default_gender,
-                "raw_name": "(none)",
-                "voice_id": "",
-            }
-
-        preferred = [v for v in cast if v["gender"] == default_gender]
-        pool = preferred or cast
-        labels = [v["label"] for v in pool]
-
+        labels = [v["label"] for v in cast]
         selected_label = st.selectbox(
             title,
             labels,
-            index=0,
+            index=default_idx,
             key=f"{key_prefix}_select",
             label_visibility="collapsed",
         )
-        chosen = next(v for v in pool if v["label"] == selected_label)
+        chosen = cast[labels.index(selected_label)]
 
-        badge_cls = "badge-en"
-        badge_txt = "MALE" if chosen["gender"] == "male" else "FEMALE"
+        badge_cls = {
+            "male": "badge-male",
+            "female": "badge-female",
+        }.get(chosen["gender"], "badge-en")
+        badge_txt = {"male": "MALE", "female": "FEMALE"}.get(chosen["gender"], "NEUTRAL")
         st.markdown(
             f'<div class="voice-meta"><span class="{badge_cls}">{badge_txt}</span> '
-            f'&nbsp;raw: {chosen["raw_name"]} · id: {chosen["voice_id"][:8]}…</div>',
+            f'&nbsp;raw: {chosen["raw_name"]} · id: {chosen["voice_id"][:12]}…</div>',
             unsafe_allow_html=True,
         )
         return chosen
@@ -454,6 +532,18 @@ def render_voice_picker(col, title: str, key_prefix: str, default_gender: str):
 col_a, col_b = st.columns(2, gap="medium")
 speaker_a = render_voice_picker(col_a, "HOST A · PRIMARY VOICE", "host_a", "male")
 speaker_b = render_voice_picker(col_b, "HOST B · CO-HOST VOICE", "host_b", "female")
+
+refresh_col1, refresh_col2 = st.columns([4, 1], gap="small")
+with refresh_col1:
+    if len(cast) <= 1:
+        st.caption(
+            "Only the builtin speaker is available. Use the Clone a Voice panel above to add "
+            "your male and female hosts."
+        )
+with refresh_col2:
+    if st.button("Refresh voices", key="refresh_voices", use_container_width=True):
+        _fetch_deepinfra_voices.clear()
+        st.rerun()
 
 # ==============================================================================
 # SCRIPT CANVAS + EMOTION TOOLBAR
@@ -545,8 +635,8 @@ def split_into_chunks(text: str, max_chars: int = MAX_CHARS_PER_CHUNK) -> list[s
 
 def concatenate_wav(chunks: list[bytes]) -> bytes:
     """
-    Stitch WAV chunks with a proper header. If any chunk is not valid WAV
-    (e.g. an error payload), fall back to byte concat rather than crashing.
+    Stitch WAV chunks with a proper header and a short silence between them.
+    Falls back to raw byte concatenation if any chunk is not valid WAV.
     """
     if not chunks:
         return b""
@@ -556,13 +646,20 @@ def concatenate_wav(chunks: list[bytes]) -> bytes:
     try:
         out_buf = io.BytesIO()
         with wave.open(out_buf, "wb") as out_wav:
-            params_set = False
-            for chunk in chunks:
+            params = None
+            silence = b""
+            for i, chunk in enumerate(chunks):
                 with wave.open(io.BytesIO(chunk), "rb") as in_wav:
-                    if not params_set:
-                        out_wav.setparams(in_wav.getparams())
-                        params_set = True
+                    if params is None:
+                        params = in_wav.getparams()
+                        out_wav.setparams(params)
+                        n_frames = int(params.framerate * CHUNK_GAP_SECONDS)
+                        silence = b"\x00" * (
+                            n_frames * params.sampwidth * params.nchannels
+                        )
                     out_wav.writeframes(in_wav.readframes(in_wav.getnframes()))
+                if i < len(chunks) - 1:
+                    out_wav.writeframes(silence)
         return out_buf.getvalue()
     except wave.Error:
         return b"".join(chunks)
@@ -577,7 +674,7 @@ predicted_chunks = sum(len(split_into_chunks(s["text"])) for s in segments)
 
 est_sec = int(total_chars / 13.5) if total_chars else 0
 est_min, est_rem = divmod(est_sec, 60)
-est_cost = total_chars / 1_000_000
+est_cost = total_chars / 1_000_000  # $1 per 1M chars on DeepInfra
 
 st.markdown(
     f"""
@@ -616,18 +713,20 @@ with render_col2:
 # SYNTHESIS
 # ==============================================================================
 def synth_chunk(text: str, voice_id: str) -> bytes:
-    payload = {
-        "input": text,
-        "voice": voice_id,
-        "response_format": "wav",
-        "exaggeration": 0.5,
-    }
+    """
+    Call Chatterbox Turbo on DeepInfra. Keep the payload minimal:
+    {'input': text, 'voice': voice_id}. Output is WAV bytes.
+    """
+    payload = {"input": text, "voice": voice_id}
     resp = requests.post(
         CHATTERBOX_ENDPOINT,
         headers=AUTH_HEADERS,
         json=payload,
         timeout=180,
     )
+    if resp.status_code == 422:
+        # Some deployments expect a different field name; surface the body clearly.
+        raise RuntimeError(f"422 validation error: {resp.text[:300]}")
     resp.raise_for_status()
     return resp.content
 
@@ -636,18 +735,22 @@ if generate_clicked:
     if not segments:
         st.error("No dialogue lines found. Prefix lines with `A:` or `B:`.")
     elif not speaker_a["voice_id"] or not speaker_b["voice_id"]:
-        st.error("One or both voice IDs are empty. Pick a voice or paste a manual ID.")
+        st.error("Voice IDs are empty. Pick voices from the dropdowns above.")
     else:
         audio_parts: list[bytes] = []
         chunk_count = 0
         failed = False
 
-        progress = st.progress(0, text="Preparing chunks…")
+        # Clear any previous output so the download button never shows stale data.
+        st.session_state.pop("audio_bytes", None)
+        st.session_state.pop("audio_meta", None)
 
         jobs = []
         for seg in segments:
             for c in split_into_chunks(seg["text"]):
                 jobs.append((seg["speaker"], c))
+
+        progress = st.progress(0, text="Preparing chunks…")
 
         for i, (spk, chunk) in enumerate(jobs):
             voice_id = speaker_a["voice_id"] if spk == "speaker_a" else speaker_b["voice_id"]
@@ -657,10 +760,6 @@ if generate_clicked:
                     raise RuntimeError("Empty audio response from Chatterbox")
                 audio_parts.append(part)
                 chunk_count += 1
-            except requests.RequestException as e:
-                st.error(f"Chunk {i + 1}/{len(jobs)} failed: {e}")
-                failed = True
-                break
             except Exception as e:
                 st.error(f"Chunk {i + 1}/{len(jobs)} failed: {e}")
                 failed = True
@@ -689,7 +788,7 @@ if generate_clicked:
                 st.error(f"Audio concatenation failed: {e}")
 
 # ==============================================================================
-# OUTPUT DOCK
+# OUTPUT DOCK (guarded — never rendered with empty bytes)
 # ==============================================================================
 audio_bytes = st.session_state.get("audio_bytes")
 
@@ -712,10 +811,8 @@ if audio_bytes:
     )
     st.audio(audio_bytes, format="audio/wav")
 
-    # Reset pointer before passing a BytesIO to download_button.
     audio_buf = io.BytesIO(audio_bytes)
     audio_buf.seek(0)
-
     st.download_button(
         "Download Podcast WAV",
         data=audio_buf,
